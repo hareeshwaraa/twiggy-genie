@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Twiggy Genie — AI Food Ordering</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --card: #ffffff; --border: #e2e8f0; --text: #0f172a;
+      --muted: #64748b; --brand: #f97316; --brand-dark: #ea580c; --ok: #16a34a; --err: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+    .wrap { max-width: 1080px; margin: auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+    h1 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 8px; }
+    .badge { background: #ffedd5; color: var(--brand-dark); padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+    input, select, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); }
+    button { background: var(--brand); color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button:hover:not(:disabled) { background: var(--brand-dark); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    button.ghost:hover { background: #f1f5f9; }
+    #auth { max-width: 480px; margin: 40px auto; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    #app { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+    @media (max-width: 768px) { #app { grid-template-columns: 1fr; } }
+    #log { height: 420px; overflow-y: auto; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: #fcfcfd; margin-bottom: 10px; }
+    .msg { white-space: pre-wrap; margin: 8px 0; padding: 8px 12px; border-radius: 10px; max-width: 88%; line-height: 1.4; }
+    .you { background: #fff7ed; border: 1px solid #fed7aa; margin-left: auto; }
+    .bot { background: #f1f5f9; }
+    .tool { font: 12px ui-monospace, monospace; color: var(--muted); padding: 4px 8px; margin: 3px 0; background: #f8fafc; border-left: 3px solid #cbd5e1; border-radius: 4px; }
+    .tool.ok { border-left-color: var(--ok); }
+    .tool.fail { border-left-color: var(--err); }
+    .composer { display: flex; gap: 8px; }
+    .composer input { flex: 1; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #f1f5f9; color: var(--text); border: 1px solid var(--border); cursor: pointer; }
+    .chip:hover { background: #e2e8f0; }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
+    .steps { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 13px; }
+    .step { padding: 4px 8px; border-radius: 6px; color: var(--muted); }
+    .step.active { background: #dcfce7; color: #166534; font-weight: 600; }
+    .err { color: var(--err); font-size: 13px; margin-top: 8px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span>🧞</span> Twiggy Genie <span class="badge">MCP + AI</span></h1>
+    <div id="userbar" hidden style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span id="profileSummary" class="badge"></span>
+      <button class="ghost" id="toggleProfile">Profile</button>
+      <button class="ghost" id="logout">Log out</button>
+    </div>
+  </header>
+
+  <div id="auth" class="card">
+    <h3 style="margin-top:0">Sign in or Create Account</h3>
+    <div class="grid2">
+      <input id="email" placeholder="Email">
+      <input id="password" type="password" placeholder="Password (8+ chars)">
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button id="login">Log in</button>
+    </div>
+    <hr style="margin:16px 0;border:none;border-top:1px solid var(--border)">
+    <p style="margin:0 0 8px;font-size:13px;color:var(--muted)">New user? Set your food profile and Sign up:</p>
+    <div class="grid2">
+      <select id="diet">
+        <option value="veg">Veg</option>
+        <option value="jain">Jain</option>
+        <option value="eggetarian">Eggetarian</option>
+        <option value="nonveg">Non-Veg</option>
+      </select>
+      <input id="city" placeholder="City (e.g. Bengaluru)" value="Bengaluru">
+      <input id="allergens" placeholder="Allergens (e.g. peanut, dairy)">
+      <input id="budget" type="number" placeholder="Default budget ₹" value="500">
+    </div>
+    <input id="address" placeholder="Delivery address" style="width:100%;margin-top:8px">
+    <button id="signup" style="margin-top:10px;width:100%">Create Account &amp; Start</button>
+    <p id="err" class="err"></p>
+  </div>
+
+  <div id="profilePanel" class="card" hidden style="margin-bottom:16px">
+    <h3 style="margin-top:0">Your Food Profile</h3>
+    <div class="grid2">
+      <select id="p_diet">
+        <option value="veg">Veg</option>
+        <option value="jain">Jain</option>
+        <option value="eggetarian">Eggetarian</option>
+        <option value="nonveg">Non-Veg</option>
+      </select>
+      <input id="p_city" placeholder="City">
+      <input id="p_allergens" placeholder="Allergens (comma separated)">
+      <input id="p_budget" type="number" placeholder="Budget ₹">
+    </div>
+    <input id="p_address" placeholder="Address" style="width:100%;margin-top:8px">
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button id="saveProfile">Save Profile</button>
+      <button class="ghost" id="closeProfile">Close</button>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <div class="card">
+      <div class="chips">
+        <span class="chip" data-q="Order something spicy under ₹300 that arrives in 30 minutes">🌶️ Spicy under ₹300</span>
+        <span class="chip" data-q="What was my usual order?">🔁 My usual</span>
+        <span class="chip" data-q="Show my cart">🛒 View cart</span>
+        <span class="chip" data-q="yes">✅ Yes, place order</span>
+      </div>
+      <div id="log"></div>
+      <div class="composer">
+        <input id="box" placeholder="Ask Genie... e.g. 'spicy veg under ₹300, no peanuts'">
+        <button id="send">Send</button>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <h3 style="margin-top:0">Live Cart</h3>
+        <div id="cart" style="color:var(--muted)">Empty</div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Live Order Tracker</h3>
+        <div id="order" style="color:var(--muted)">No active order</div>
+        <div id="orderSteps" class="steps" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let token = sessionStorage.getItem('t'), orderId = null, trackingAbort = null;
+const STEPS = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+
+const add = (text, cls) => {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  d.textContent = text;
+  $('log').append(d);
+  d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+};
+const call = (path, body, method) => fetch(path, {
+  method: method || (body ? 'POST' : 'GET'),
+  headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+  body: body && JSON.stringify(body),
+});
+
+async function loadProfile() {
+  const r = await call('/api/profile');
+  if (r.status === 401) { sessionStorage.clear(); location.reload(); return; }
+  const p = await r.json();
+  $('profileSummary').textContent = `${p.city} • ${p.diet} • ≤₹${p.budget}${p.allergens?.length ? ' • no ' + p.allergens.join(', ') : ''}`;
+  $('p_diet').value = p.diet;
+  $('p_city').value = p.city;
+  $('p_allergens').value = (p.allergens || []).join(', ');
+  $('p_budget').value = p.budget;
+  $('p_address').value = p.address || '';
+}
+
+async function cart() {
+  const r = await call('/api/cart');
+  if (r.status === 401) { sessionStorage.clear(); location.reload(); return; }
+  const c = await r.json();
+  if (!c.items.length) { $('cart').innerHTML = '<span style="color:var(--muted)">Empty</span>'; return; }
+  $('cart').innerHTML = c.items.map(i => `<div class="cart-item"><span>${i.quantity} × ${i.name}</span><b>₹${i.price * i.quantity}</b></div>`).join('')
+    + `<div style="margin-top:8px;display:flex;justify-content:space-between;font-weight:700"><span>Total</span><span>₹${c.total}</span></div>`;
+}
+
+function renderOrder(state) {
+  $('order').innerHTML = `<b>${state.order_id}</b> — ₹${state.total} (${state.status})`;
+  $('orderSteps').hidden = false;
+  if (state.status === 'CANCELLED') {
+    $('orderSteps').innerHTML = '<div class="step active" style="background:#fee2e2;color:#991b1b">CANCELLED</div>';
+    return;
+  }
+  const idx = STEPS.indexOf(state.status);
+  $('orderSteps').innerHTML = STEPS.map((s, i) => `<div class="step ${i <= idx ? 'active' : ''}">${i <= idx ? '●' : '○'} ${s.replace(/_/g, ' ')}</div>`).join('');
+}
+
+async function streamOrder(id) {
+  if (trackingAbort) trackingAbort.abort();
+  trackingAbort = new AbortController();
+  try {
+    const r = await fetch(`/api/orders/${id}/stream`, {
+      headers: { authorization: 'Bearer ' + token },
+      signal: trackingAbort.signal,
+    });
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '', lastStatus = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const parts = (buf += value).split('\n\n'); buf = parts.pop();
+      for (const p of parts) {
+        if (!p.startsWith('data: ')) continue;
+        const state = JSON.parse(p.slice(6));
+        if (state.status) {
+          renderOrder(state);
+          if (lastStatus && lastStatus !== state.status) {
+            add(`📦 Order ${state.order_id} update: ${state.status.replace(/_/g, ' ')}`, 'tool ok');
+          }
+          lastStatus = state.status;
+        }
+      }
+    }
+  } catch {}
+}
+
+function start() {
+  $('auth').hidden = true;
+  $('app').hidden = false;
+  $('userbar').hidden = false;
+  loadProfile();
+  cart();
+}
+
+async function enter(path) {
+  $('err').textContent = '';
+  const body = { email: $('email').value.trim(), password: $('password').value };
+  if (path === '/api/signup') {
+    body.profile = {
+      diet: $('diet').value,
+      allergens: $('allergens').value.split(',').map(s => s.trim()).filter(Boolean),
+      city: $('city').value.trim(),
+      budget: Number($('budget').value) || 500,
+      address: $('address').value.trim(),
+    };
+  }
+  const j = await (await call(path, body)).json();
+  if (!j.token) return $('err').textContent = typeof j.error === 'string' ? j.error : JSON.stringify(j.error);
+  sessionStorage.setItem('t', token = j.token);
+  start();
+}
+
+async function send(preset) {
+  const message = (preset || $('box').value).trim();
+  if (!message) return;
+  if (!preset) $('box').value = '';
+  $('send').disabled = true;
+  add(message, 'you');
+  try {
+    const reader = (await call('/api/chat', { message })).body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const parts = (buf += value).split('\n\n'); buf = parts.pop();
+      for (const p of parts) {
+        if (!p.startsWith('data: ')) continue;
+        const e = JSON.parse(p.slice(6));
+        if (e.type === 'tool') add('→ ' + e.name + ' ' + JSON.stringify(e.args), 'tool');
+        if (e.type === 'result') { add((e.ok ? '✓ ' : '✗ ') + e.text.slice(0, 140), 'tool ' + (e.ok ? 'ok' : 'fail')); cart(); }
+        if (e.type === 'reply') {
+          add(e.text, 'bot');
+          const m = e.text.match(/ord_\w+/);
+          if (m && m[0] !== orderId) { orderId = m[0]; streamOrder(orderId); }
+        }
+      }
+    }
+  } catch { add('Connection problem. Try again.', 'bot'); }
+  $('send').disabled = false;
+  cart();
+}
+
+$('login').onclick = () => enter('/api/login');
+$('signup').onclick = () => enter('/api/signup');
+$('logout').onclick = () => { sessionStorage.clear(); location.reload(); };
+$('toggleProfile').onclick = () => $('profilePanel').hidden = !$('profilePanel').hidden;
+$('closeProfile').onclick = () => $('profilePanel').hidden = true;
+$('saveProfile').onclick = async () => {
+  await call('/api/profile', {
+    diet: $('p_diet').value,
+    city: $('p_city').value.trim(),
+    allergens: $('p_allergens').value.split(',').map(s => s.trim()).filter(Boolean),
+    budget: Number($('p_budget').value) || 500,
+    address: $('p_address').value.trim(),
+  }, 'PUT');
+  $('profilePanel').hidden = true;
+  loadProfile();
+};
+$('send').onclick = () => send();
+$('box').onkeydown = e => { if (e.key === 'Enter' && !$('send').disabled) send(); };
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => send(c.dataset.q));
+if (token) start();
+</script>
+</body>
+</html>
